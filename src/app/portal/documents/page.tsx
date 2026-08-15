@@ -1,13 +1,16 @@
+import { FileDown } from "lucide-react";
 import { requirePortalContext } from "@/lib/tenant";
 import { DocumentUploadForm } from "@/components/documents/upload-form";
 import { uploadDocumentAsClient } from "@/app/actions/documents";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/utils";
 
 export default async function PortalDocumentsPage() {
   const { run, tenantId, clientId } = await requirePortalContext();
 
-  const [documents, categories] = await Promise.all([
+  const [documents, categories, shared] = await Promise.all([
     run(
       (tx) => tx`
         select d.id, d.file_name, d.created_at, dc.name as category_name
@@ -17,6 +20,15 @@ export default async function PortalDocumentsPage() {
       `
     ),
     run((tx) => tx`select id, name from document_categories where tenant_id = ${tenantId}`),
+    run(
+      (tx) => tx`
+        select id, title, kind, format, reviewed_at, created_at
+        from generated_documents
+        where client_id = ${clientId} and tenant_id = ${tenantId}
+          and status = 'approved' and visible_to_client
+        order by reviewed_at desc nulls last, created_at desc
+      `
+    ),
   ]);
 
   return (
@@ -28,7 +40,41 @@ export default async function PortalDocumentsPage() {
 
       <Card>
         <CardContent className="pt-6">
-          <DocumentUploadForm clientId={clientId} categories={categories} action={uploadDocumentAsClient} />
+          <DocumentUploadForm clientId={clientId} categories={categories as any[]} action={uploadDocumentAsClient} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Prepared for you</CardTitle>
+          <Badge color="success">Approved by your consultant</Badge>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {!shared.length && (
+            <p className="text-sm text-neutral-700">
+              Nothing has been shared with you yet. Work your consultant prepares appears here once it has been
+              approved.
+            </p>
+          )}
+          {(shared as any[]).map((doc) => (
+            <div
+              key={doc.id}
+              className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 pt-2 first:border-0 first:pt-0"
+            >
+              <div>
+                <p className="text-sm font-medium text-neutral-900">{doc.title}</p>
+                <p className="text-xs text-neutral-400">
+                  {doc.kind ? `${doc.kind} · ` : ""}
+                  {String(doc.format).toUpperCase()} · approved {formatDate(doc.reviewed_at ?? doc.created_at)}
+                </p>
+              </div>
+              <a href={`/api/generated/${doc.id}/download`}>
+                <Button type="button" variant="secondary" size="sm">
+                  <FileDown className="mr-1.5 h-4 w-4" /> Download
+                </Button>
+              </a>
+            </div>
+          ))}
         </CardContent>
       </Card>
 

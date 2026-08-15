@@ -24,26 +24,26 @@ export async function POST(req: Request) {
   const passwordHash = await hashPassword(tempPassword);
 
   try {
-    await withSystem(async (sql) => {
-      const existing = await sql`select id from users where email = ${normalizedEmail}`;
-      let userId: string;
-      if (existing.length) {
-        userId = existing[0].id;
-      } else {
-        const [created] = await sql`
-          insert into users (email, password_hash, full_name)
-          values (${normalizedEmail}, ${passwordHash}, ${normalizedEmail.split("@")[0]})
-          returning id
-        `;
-        userId = created.id;
-      }
-      await sql`
+    // The user row is created through a SECURITY DEFINER helper (migration
+    // 0003) because there is no user context for the invitee yet; the
+    // membership row is written inside run(), where the tenant context is set
+    // and the tenant_isolation policy can approve it.
+    const userId = await withSystem(async (sql) => {
+      const [row] = await sql`
+        select auth_get_or_create_user(${normalizedEmail}, ${passwordHash}, ${normalizedEmail.split("@")[0]}) as id
+      `;
+      return row.id as string;
+    });
+
+    await run(
+      (tx) => tx`
         insert into tenant_memberships (tenant_id, user_id, is_client, client_id)
         values (${tenantId}, ${userId}, true, ${clientId})
         on conflict (tenant_id, user_id) do update set is_client = true, client_id = ${clientId}
-      `;
-    });
+      `
+    );
   } catch (e: any) {
+    console.error("[taxus] client invite failed:", e);
     return NextResponse.json({ error: e?.message ?? "Could not invite this client." }, { status: 500 });
   }
 

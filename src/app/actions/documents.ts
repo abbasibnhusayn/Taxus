@@ -20,7 +20,16 @@ export async function uploadDocument(formData: FormData) {
   const rows = await run(
     (tx) => tx`
       insert into documents (tenant_id, engagement_id, client_id, category_id, file_name, blob_key, mime_type, size_bytes, uploaded_by)
-      values (${tenantId}, ${engagement_id}, ${client_id}, ${category_id}, ${file.name}, ${blobKey}, ${file.type}, ${file.size}, ${user.id})
+      values (
+        ${tenantId}, ${engagement_id},
+        -- Uploads made from an engagement page carry no client_id of their own;
+        -- resolve it here so the file is available to that client's generator.
+        coalesce(
+          ${client_id}::uuid,
+          (select client_id from engagements where id = ${engagement_id}::uuid and tenant_id = ${tenantId})
+        ),
+        ${category_id}, ${file.name}, ${blobKey}, ${file.type}, ${file.size}, ${user.id}
+      )
       returning id
     `
   );
@@ -33,6 +42,7 @@ export async function uploadDocument(formData: FormData) {
 
   revalidatePath("/app/documents");
   if (engagement_id) revalidatePath(`/app/engagements/${engagement_id}`);
+  if (client_id) revalidatePath(`/app/clients/${client_id}`);
   return documentId;
 }
 

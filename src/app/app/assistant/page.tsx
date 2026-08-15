@@ -26,7 +26,11 @@ export default async function AssistantPage({
     <div className="space-y-4">
       <div>
         <h1 className="font-heading text-2xl font-semibold text-neutral-900">Tax Assistant</h1>
-        <p className="text-sm text-neutral-700">Grounded in your firm&apos;s own data. Always review before relying on it.</p>
+        <p className="text-sm text-neutral-700">
+          Pakistan tax law — the Income Tax Ordinance 2001, Sales Tax Act 1990, Finance Act rates, SROs,
+          circulars and FBR news — answered against live sources and your firm&apos;s own data. Always review
+          before relying on it.
+        </p>
       </div>
       <ChatPanel
         initialMessages={[]}

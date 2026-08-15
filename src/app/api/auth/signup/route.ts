@@ -16,7 +16,12 @@ function slugify(input: string) {
 // (firm workspace) for them in one call, via the provision_tenant() SQL
 // function (netlify/database/migrations/0002.../migration.sql).
 export async function POST(req: Request) {
-  const { firmName, fullName, email, password } = await req.json();
+  let firmName: string, fullName: string, email: string, password: string;
+  try {
+    ({ firmName, fullName, email, password } = await req.json());
+  } catch {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
 
   if (!firmName || !fullName || !email || !password) {
     return NextResponse.json({ error: "All fields are required." }, { status: 400 });
@@ -26,27 +31,53 @@ export async function POST(req: Request) {
 
   const normalizedEmail = String(email).trim().toLowerCase();
 
+  let user: { id: string; email: string; full_name: string };
   try {
-    const result = await withSystem(async (sql) => {
-      const existing = await sql`select id from users where email = ${normalizedEmail}`;
-      if (existing.length) throw new Error("An account with this email already exists.");
+    const passwordHash = await hashPassword(password);
 
-      const passwordHash = await hashPassword(password);
-      const [user] = await sql`
-        insert into users (email, password_hash, full_name)
-        values (${normalizedEmail}, ${passwordHash}, ${fullName})
-        returning id, email, full_name
-      `;
+    // One transaction for the whole workspace: previously the user row was
+    // committed before provision_tenant ran, so a failure there left an
+    // orphaned account that could log in but had no firm — and could never be
+    // signed up again, because the email was taken.
+    user = await withSystem((sql) =>
+      sql.begin(async (tx) => {
+        const [created] = await tx`
+          select * from auth_create_user(${normalizedEmail}, ${passwordHash}, ${fullName})
+        `;
 
-      const subdomain = `${slugify(firmName)}-${user.id.slice(0, 6)}`;
-      await sql`select provision_tenant(${firmName}, ${subdomain}, ${user.id}::uuid)`;
+        const subdomain = `${slugify(firmName) || "firm"}-${created.id.slice(0, 6)}`;
+        await tx`select provision_tenant(${firmName}, ${subdomain}, ${created.id}::uuid)`;
 
-      return user;
-    });
-
-    await createSession({ userId: result.id, email: result.email, fullName: result.full_name });
-    return NextResponse.json({ ok: true });
+        return created;
+      })
+    ) as any;
   } catch (e: any) {
-    return NextResponse.json({ error: e?.message ?? "Signup failed." }, { status: 400 });
+    console.error("[taxus] signup failed:", e);
+    // Only the email-collision case is meaningful to the person signing up;
+    // anything else is an infrastructure fault and is logged, not echoed.
+    const isDuplicate = e?.code === "23505" || /already exists/i.test(e?.message ?? "");
+    return NextResponse.json(
+      {
+        error: isDuplicate
+          ? "An account with this email already exists."
+          : "Could not create your workspace. Please try again in a moment.",
+      },
+      { status: isDuplicate ? 409 : 500 }
+    );
   }
+
+  // The workspace exists at this point. If issuing the session cookie fails,
+  // say so precisely instead of implying the signup itself failed — the
+  // account is real and the user can log in.
+  try {
+    await createSession({ userId: user.id, email: user.email, fullName: user.full_name });
+  } catch (e: any) {
+    console.error("[taxus] signup session creation failed:", e);
+    return NextResponse.json(
+      { error: "Your workspace was created, but signing you in failed. Please log in." },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({ ok: true });
 }

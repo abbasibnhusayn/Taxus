@@ -45,7 +45,7 @@ export function ExtractButton({ documentId }: { documentId: string }) {
       {fields && (
         <div className="mt-3 space-y-1.5 rounded-md border border-ai/30 bg-ai/5 p-3">
           <p className="flex items-center gap-1.5 text-xs font-medium text-ai">
-            <Sparkles className="h-3 w-3" /> AI-extracted fields \u2014 review before use
+            <Sparkles className="h-3 w-3" /> AI-extracted fields — review before use
           </p>
           {fields.length === 0 && <p className="text-sm text-neutral-700">No structured fields recognised.</p>}
           {fields.map((f, i) => (

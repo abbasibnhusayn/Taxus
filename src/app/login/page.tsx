@@ -1,77 +1,44 @@
-"use client";
-
-import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth/session";
+import { findMembership } from "@/lib/tenant";
+import { BrandLockup } from "@/components/layout/brand";
+import { LoginForm } from "./login-form";
 
-export default function LoginPage() {
-  const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    const res = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
-    const json = await res.json();
-    setLoading(false);
-    if (!res.ok) {
-      setError(json.error ?? "Could not log in.");
-      return;
-    }
-    router.push("/app/dashboard");
-    router.refresh();
+// Middleware no longer bounces already-signed-in visitors away from this page:
+// it can only see *that* a cookie exists, not whether it is valid, so a stale
+// cookie produced an endless /login -> /app -> /login redirect. The check
+// belongs here, where the session is actually verified and we can confirm the
+// user has somewhere to be sent.
+//
+// If any of that fails (database unreachable, signing key unavailable) the
+// login form still renders. A broken dependency should surface as an error on
+// submit, not as a login screen nobody can load.
+async function signedInDestination(): Promise<string | null> {
+  try {
+    const session = await getSession();
+    if (!session) return null;
+    if (await findMembership(session.userId, false)) return "/app/dashboard";
+    if (await findMembership(session.userId, true)) return "/portal";
+    return null;
+  } catch (e) {
+    console.error("[taxus] login page session check failed:", e);
+    return null;
   }
+}
+
+export default async function LoginPage() {
+  const destination = await signedInDestination();
+  if (destination) redirect(destination);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-neutral-100 px-4">
       <div className="w-full max-w-sm rounded-lg border border-neutral-200 bg-white p-8 shadow-elevation2">
         <div className="mb-6 flex flex-col items-center">
-          <Image src="/logo-taxus.png" alt="Taxus" width={44} height={44} />
-          <h1 className="mt-3 font-heading text-xl font-semibold text-neutral-900">Log in to Taxus</h1>
+          <BrandLockup size="lg" orientation="vertical" />
+          <h1 className="mt-4 font-heading text-xl font-semibold text-neutral-900">Log in to Taxus</h1>
         </div>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@firm.com"
-            />
-          </div>
-          <div>
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"
-            />
-          </div>
-          {error && (
-            <p role="alert" className="rounded-sm bg-status-danger/10 px-3 py-2 text-sm text-status-danger">
-              {error}
-            </p>
-          )}
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? "Signing in\u2026" : "Log in"}
-          </Button>
-        </form>
+        <LoginForm />
         <p className="mt-6 text-center text-sm text-neutral-700">
           New firm?{" "}
           <Link href="/signup" className="font-medium text-primary-700 hover:underline">

@@ -45,10 +45,12 @@ export async function withTenant<T>(
   userId: string,
   fn: (tx: postgres.TransactionSql) => Promise<T>
 ): Promise<T> {
+  // postgres.js types begin() as unwrapping any promise-of-array the callback
+  // returns; our callbacks return T unchanged, so the cast restores that.
   return sql.begin(async (tx) => {
     await tx`select set_config('app.tenant_id', ${tenantId}, true), set_config('app.user_id', ${userId}, true)`;
     return fn(tx);
-  });
+  }) as Promise<T>;
 }
 
 /**
@@ -65,7 +67,7 @@ export async function withUser<T>(
   return sql.begin(async (tx) => {
     await tx`select set_config('app.user_id', ${userId}, true)`;
     return fn(tx);
-  });
+  }) as Promise<T>;
 }
 
 /**

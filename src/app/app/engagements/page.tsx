@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { STATUS_COLOR, STATUS_LABEL, formatDate } from "@/lib/utils";
 
 export default async function EngagementsPage() {
-  const { run, tenantId } = await requireStaffContext();
+  const { run, tenantId, isPrime } = await requireStaffContext();
   const engagements = await run(
     (tx) => tx`
       select e.id, e.title, e.status, e.due_date, e.tax_year, c.legal_name as client_name
@@ -25,18 +25,24 @@ export default async function EngagementsPage() {
           <h1 className="font-heading text-2xl font-semibold text-neutral-900">Engagements</h1>
           <p className="text-sm text-neutral-700">{engagements.length} engagements</p>
         </div>
-        <Link href="/app/engagements/new">
-          <Button>
-            <Plus className="h-4 w-4" /> New Engagement
-          </Button>
-        </Link>
+        {isPrime && (
+          <Link href="/app/engagements/new">
+            <Button>
+              <Plus className="h-4 w-4" /> New Engagement
+            </Button>
+          </Link>
+        )}
       </div>
 
       {!engagements.length ? (
         <EmptyState
           icon={Briefcase}
           title="No engagements yet"
-          description="Create an engagement against a client to start tracking a filing."
+          description={
+            isPrime
+              ? "Create an engagement against a client to start tracking a filing."
+              : "A Prime account creates engagements. Once one exists, you can upload documents and prepare work against it."
+          }
         />
       ) : (
         <Table>

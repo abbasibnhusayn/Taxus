@@ -5,7 +5,15 @@ import { Bell, LogOut, Search } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 
-export function Header({ userName, unreadCount }: { userName: string; unreadCount: number }) {
+export function Header({
+  userName,
+  unreadCount,
+  accountLabel,
+}: {
+  userName: string;
+  unreadCount: number;
+  accountLabel?: string;
+}) {
   const router = useRouter();
 
   async function handleSignOut() {
@@ -18,7 +26,7 @@ export function Header({ userName, unreadCount }: { userName: string; unreadCoun
     <header className="flex h-16 items-center justify-between border-b border-neutral-200 bg-white px-6">
       <div className="relative w-full max-w-sm">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-        <Input placeholder="Search clients, engagements\u2026" className="pl-9" />
+        <Input placeholder="Search clients, engagements…" className="pl-9" />
       </div>
       <div className="flex items-center gap-4">
         <button
@@ -33,7 +41,12 @@ export function Header({ userName, unreadCount }: { userName: string; unreadCoun
         </button>
         <div className="flex items-center gap-2">
           <Avatar name={userName} size={32} />
-          <span className="hidden text-sm font-medium text-neutral-900 sm:inline">{userName}</span>
+          <span className="hidden sm:block">
+            <span className="block text-sm font-medium leading-tight text-neutral-900">{userName}</span>
+            {accountLabel && (
+              <span className="block text-xs leading-tight text-neutral-400">{accountLabel}</span>
+            )}
+          </span>
         </div>
         <button
           type="button"

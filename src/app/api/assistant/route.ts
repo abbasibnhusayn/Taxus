@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type postgres from "postgres";
 import { getSession } from "@/lib/auth/session";
 import { withUser, withTenant } from "@/lib/db";
-import { getAssistantReply } from "@/lib/ai/gateway";
+import { getAssistantReply, isAiConfigured } from "@/lib/ai/gateway";
 
 // POST /api/assistant
 // Body: { conversationId?: string, message: string, scopeType?: "firm"|"client"|"engagement", scopeId?: string }
@@ -18,9 +18,18 @@ export async function POST(req: Request) {
   if (!message || typeof message !== "string") {
     return NextResponse.json({ error: "message is required." }, { status: 400 });
   }
+  if (!isAiConfigured()) {
+    return NextResponse.json(
+      {
+        error:
+          "The Tax Assistant is not available on this site yet. Netlify AI Gateway activates after the first production deploy — deploy the site once, or set GEMINI_API_KEY in the site's environment variables.",
+      },
+      { status: 503 }
+    );
+  }
 
   const memberships = await withUser(session.userId, (tx) =>
-    tx`select tenant_id from tenant_memberships where user_id = ${session.userId} and is_client = false limit 1`
+    tx`select tenant_id from auth_user_membership(${session.userId}::uuid, false)`
   );
   if (!memberships.length) return NextResponse.json({ error: "No active workspace." }, { status: 403 });
   const tenantId = memberships[0].tenant_id as string;

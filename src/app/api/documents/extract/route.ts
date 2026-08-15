@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   if (!documentId) return NextResponse.json({ error: "documentId is required." }, { status: 400 });
 
   const memberships = await withUser(session.userId, (tx) =>
-    tx`select tenant_id from tenant_memberships where user_id = ${session.userId} and is_client = false limit 1`
+    tx`select tenant_id from auth_user_membership(${session.userId}::uuid, false)`
   );
   if (!memberships.length) return NextResponse.json({ error: "No active workspace." }, { status: 403 });
   const tenantId = memberships[0].tenant_id as string;
