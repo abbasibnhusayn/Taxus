@@ -1,39 +1,30 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { jwtVerify } from "jose";
 
-// Edge-runtime middleware — deliberately does NOT import from lib/auth/jwt.ts
-// (which is fine to share) but keeps its own minimal verify call inline to
-// avoid pulling in any Node-only dependencies into the Edge bundle.
+// Edge-runtime middleware — an *optimistic* auth check only.
+//
+// It used to verify the session JWT here, which meant the Edge bundle needed
+// the signing key at request time. That is no longer true (the key can live in
+// Netlify Blobs, which is Node-only), and it was never the real security
+// boundary anyway: every protected page resolves the session properly on the
+// server before it reads a single row (see lib/tenant.ts), and every API route
+// does the same. Middleware's job is just to skip the wasted render and send
+// signed-out visitors straight to the login screen.
+//
+// It deliberately does NOT redirect visitors *away* from /login and /signup —
+// a stale or tampered cookie would bounce them to /app, which would reject the
+// session and bounce them back, forever. Those two pages check the session
+// themselves and redirect only when it is genuinely valid.
 const SESSION_COOKIE_NAME = "taxus_session";
 
-async function isValidSession(token: string | undefined): Promise<boolean> {
-  if (!token) return false;
-  const secret = process.env.SESSION_SECRET;
-  if (!secret) return false;
-  try {
-    await jwtVerify(token, new TextEncoder().encode(secret));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function middleware(request: NextRequest) {
+export function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  const isAuthRoute = path.startsWith("/login") || path.startsWith("/signup");
   const isProtectedRoute = path.startsWith("/app") || path.startsWith("/portal");
+  const hasSessionCookie = Boolean(request.cookies.get(SESSION_COOKIE_NAME)?.value);
 
-  const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const authenticated = await isValidSession(token);
-
-  if (!authenticated && isProtectedRoute) {
+  if (isProtectedRoute && !hasSessionCookie) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    return NextResponse.redirect(url);
-  }
-  if (authenticated && isAuthRoute) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/app/dashboard";
+    url.search = "";
     return NextResponse.redirect(url);
   }
 

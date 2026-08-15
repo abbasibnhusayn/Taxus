@@ -1,17 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Sparkles, AlertTriangle } from "lucide-react";
+import { Sparkles, AlertTriangle, Trash2 } from "lucide-react";
 import { requireStaffContext } from "@/lib/tenant";
+import { deleteEngagement } from "@/app/actions/engagements";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { StatusSelect } from "@/components/engagements/status-select";
 import { DocumentUploadForm } from "@/components/documents/upload-form";
 import { ExtractButton } from "@/components/documents/extract-button";
+import { GenerateDocumentForm } from "@/components/documents/generate-form";
+import { GeneratedDocumentCard } from "@/components/documents/generated-card";
 import { TimeEntryForm } from "@/components/billing/time-entry-form";
 import { formatDate } from "@/lib/utils";
 
 export default async function EngagementDetailPage({ params }: { params: { id: string } }) {
-  const { run, tenantId } = await requireStaffContext();
+  const { run, tenantId, isPrime } = await requireStaffContext();
 
   const engagementRows = await run(
     (tx) => tx`
@@ -23,7 +27,7 @@ export default async function EngagementDetailPage({ params }: { params: { id: s
   const engagement = engagementRows[0];
   if (!engagement) notFound();
 
-  const [documents, categories, flags, timeEntries] = await Promise.all([
+  const [documents, categories, flags, timeEntries, generated] = await Promise.all([
     run(
       (tx) => tx`
         select id, file_name, mime_type, extraction_status, created_at
@@ -42,9 +46,23 @@ export default async function EngagementDetailPage({ params }: { params: { id: s
         order by entry_date desc
       `
     ),
+    run(
+      (tx) => tx`
+        select g.id, g.title, g.kind, g.format, g.status, g.created_at, g.instructions,
+               g.reviewed_at, g.review_note, g.visible_to_client,
+               author.full_name as created_by_name, reviewer.full_name as reviewed_by_name
+        from generated_documents g
+        left join users author on author.id = g.created_by
+        left join users reviewer on reviewer.id = g.reviewed_by
+        where g.tenant_id = ${tenantId} and g.engagement_id = ${params.id}
+        order by g.created_at desc
+        limit 50
+      `
+    ),
   ]);
 
   const totalMinutes = timeEntries.reduce((s: number, t: any) => s + t.minutes, 0);
+  const deleteBound = deleteEngagement.bind(null, engagement.id as string);
 
   return (
     <div className="space-y-6">
@@ -65,6 +83,13 @@ export default async function EngagementDetailPage({ params }: { params: { id: s
               <Sparkles className="h-3 w-3" /> Ask Assistant
             </Badge>
           </Link>
+          {isPrime && (
+            <form action={deleteBound}>
+              <Button type="submit" variant="destructive" size="sm">
+                <Trash2 className="h-4 w-4" /> Delete
+              </Button>
+            </form>
+          )}
         </div>
       </div>
 
@@ -116,7 +141,7 @@ export default async function EngagementDetailPage({ params }: { params: { id: s
             <CardTitle>Documents</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <DocumentUploadForm engagementId={engagement.id} categories={categories} />
+            <DocumentUploadForm engagementId={engagement.id} categories={categories as any[]} />
             <div className="space-y-3">
               {!documents.length && <p className="text-sm text-neutral-700">No documents uploaded yet.</p>}
               {documents.map((d: any) => (
@@ -134,6 +159,38 @@ export default async function EngagementDetailPage({ params }: { params: { id: s
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <span className="inline-flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-primary-700" /> Generate a document from these files
+            </span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <GenerateDocumentForm
+            clientId={engagement.client_id as string}
+            engagements={[{ id: engagement.id as string, title: engagement.title as string }]}
+            defaultEngagementId={engagement.id as string}
+            documents={documents as any[]}
+          />
+        </CardContent>
+      </Card>
+
+      {generated.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Prepared documents</CardTitle>
+            <Badge color="neutral">{generated.length}</Badge>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {(generated as any[]).map((doc) => (
+              <GeneratedDocumentCard key={doc.id} doc={doc} isPrime={isPrime} showReview />
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

@@ -13,6 +13,9 @@ import {
   Bell,
   Settings,
   ShieldCheck,
+  BadgeCheck,
+  Tags,
+  Users2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +30,7 @@ const NAV_GROUPS = [
       { href: "/app/clients", label: "Clients", icon: Users },
       { href: "/app/engagements", label: "Engagements", icon: Briefcase },
       { href: "/app/documents", label: "Documents", icon: FileText },
+      { href: "/app/approvals", label: "Approvals", icon: BadgeCheck },
     ],
   },
   {
@@ -37,26 +41,47 @@ const NAV_GROUPS = [
     label: "Operations",
     items: [
       { href: "/app/billing", label: "Billing", icon: Receipt },
+      { href: "/app/billing/services", label: "Services & Fees", icon: Tags },
       { href: "/app/notifications", label: "Notifications", icon: Bell },
       { href: "/app/audit", label: "Audit Trail", icon: ShieldCheck },
     ],
   },
   {
     label: "Administration",
-    items: [{ href: "/app/settings", label: "Settings", icon: Settings }],
+    items: [
+      { href: "/app/team", label: "Team", icon: Users2 },
+      { href: "/app/settings", label: "Settings", icon: Settings },
+    ],
   },
 ];
 
 export function Sidebar({ tenantName, logoUrl }: { tenantName: string; logoUrl?: string | null }) {
   const pathname = usePathname();
 
+  // The longest matching href wins, so "Services & Fees" does not light up
+  // "Billing" as well when both prefixes match the current path.
+  const bestMatch = NAV_GROUPS.flatMap((group) => group.items.map((item) => item.href))
+    .filter((href) => pathname === href || pathname?.startsWith(`${href}/`))
+    .sort((a, b) => b.length - a.length)[0];
+
   return (
     <aside className="hidden w-64 shrink-0 flex-col border-r border-neutral-200 bg-white md:flex">
-      <div className="flex h-16 items-center gap-2 border-b border-neutral-200 px-5">
-        <Image src={logoUrl || "/logo-taxus.png"} alt="Taxus" width={28} height={28} className="rounded-sm" />
-        <div className="min-w-0">
-          <p className="truncate font-heading text-sm font-semibold text-neutral-900">{tenantName}</p>
-          <p className="text-xs text-neutral-400">Taxus</p>
+      <div className="border-b border-neutral-200 px-5 py-4">
+        <Link href="/app/dashboard" className="flex items-center gap-3">
+          <Image src="/logo-taxus.png" alt="Taxus" width={44} height={44} priority className="shrink-0" />
+          <div className="min-w-0">
+            <p className="font-heading text-2xl font-semibold leading-none text-primary-900">Taxus</p>
+            <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-neutral-700">
+              A Product by Halool
+            </p>
+          </div>
+        </Link>
+        <div className="mt-3 flex items-center gap-2 border-t border-neutral-200 pt-3">
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logoUrl} alt={tenantName} className="h-6 w-6 shrink-0 rounded-sm object-contain" />
+          ) : null}
+          <p className="truncate text-sm font-medium text-neutral-900">{tenantName}</p>
         </div>
       </div>
       <nav className="scrollbar-thin flex-1 overflow-y-auto px-3 py-4">
@@ -66,7 +91,7 @@ export function Sidebar({ tenantName, logoUrl }: { tenantName: string; logoUrl?:
               {group.label}
             </p>
             {group.items.map((item) => {
-              const active = pathname?.startsWith(item.href);
+              const active = bestMatch === item.href;
               const Icon = item.icon;
               return (
                 <Link

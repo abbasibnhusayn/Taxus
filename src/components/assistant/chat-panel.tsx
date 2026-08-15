@@ -85,7 +85,7 @@ export function ChatPanel({
           >
             {m.role === "assistant" && (
               <p className="mb-1 flex items-center gap-1 text-xs font-medium text-ai">
-                <Sparkles className="h-3 w-3" /> AI-generated \u2014 review before relying on it
+                <Sparkles className="h-3 w-3" /> AI-generated — review before relying on it
               </p>
             )}
             <p className="whitespace-pre-wrap">{m.content}</p>
@@ -93,7 +93,7 @@ export function ChatPanel({
         ))}
         {loading && (
           <div className="flex items-center gap-2 text-sm text-neutral-400">
-            <Loader2 className="h-4 w-4 animate-spin" /> Thinking\u2026
+            <Loader2 className="h-4 w-4 animate-spin" /> Thinking…
           </div>
         )}
         {error && <p className="text-sm text-status-danger">{error}</p>}
@@ -105,7 +105,7 @@ export function ChatPanel({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), handleSend())}
-          placeholder="Ask the Tax Assistant\u2026"
+          placeholder="Ask the Tax Assistant…"
           className="h-10 flex-1 rounded-sm border border-neutral-200 px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500"
         />
         <Button onClick={handleSend} disabled={loading} size="md" variant="ai">

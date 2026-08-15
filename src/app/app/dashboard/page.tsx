@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Briefcase, Users, AlertTriangle, Clock } from "lucide-react";
+import { Briefcase, Users, AlertTriangle, Clock, BadgeCheck } from "lucide-react";
 import { requireStaffContext } from "@/lib/tenant";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,7 @@ import { formatDate, STATUS_COLOR, STATUS_LABEL } from "@/lib/utils";
 export default async function DashboardPage() {
   const { run, tenantId } = await requireStaffContext();
 
-  const [clientCountRows, engagementCountRows, dueSoon, openFlags] = await Promise.all([
+  const [clientCountRows, engagementCountRows, dueSoon, openFlags, pendingRows] = await Promise.all([
     run((tx) => tx`select count(*)::int as count from clients where tenant_id = ${tenantId} and archived_at is null`),
     run(
       (tx) =>
@@ -32,12 +32,19 @@ export default async function DashboardPage() {
         limit 6
       `
     ),
+    run(
+      (tx) => tx`
+        select count(*)::int as count from generated_documents
+        where tenant_id = ${tenantId} and status = 'pending_approval'
+      `
+    ),
   ]);
 
   const kpis = [
-    { label: "Active Clients", value: clientCountRows[0]?.count ?? 0, icon: Users },
-    { label: "Open Engagements", value: engagementCountRows[0]?.count ?? 0, icon: Briefcase },
-    { label: "Open Compliance Flags", value: openFlags.length, icon: AlertTriangle },
+    { label: "Active Clients", value: clientCountRows[0]?.count ?? 0, icon: Users, href: "/app/clients" },
+    { label: "Open Engagements", value: engagementCountRows[0]?.count ?? 0, icon: Briefcase, href: "/app/engagements" },
+    { label: "Awaiting Approval", value: pendingRows[0]?.count ?? 0, icon: BadgeCheck, href: "/app/approvals" },
+    { label: "Open Compliance Flags", value: openFlags.length, icon: AlertTriangle, href: "/app/engagements" },
   ];
 
   return (
@@ -47,17 +54,19 @@ export default async function DashboardPage() {
         <p className="text-sm text-neutral-700">An overview of your firm&apos;s active work.</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {kpis.map((k) => (
-          <Card key={k.label}>
-            <CardContent className="flex items-center justify-between pt-6">
-              <div>
-                <p className="text-sm text-neutral-700">{k.label}</p>
-                <p className="mt-1 font-mono text-2xl font-semibold text-neutral-900">{k.value}</p>
-              </div>
-              <k.icon className="h-8 w-8 text-primary-700" />
-            </CardContent>
-          </Card>
+          <Link key={k.label} href={k.href} className="block rounded-lg hover:opacity-90">
+            <Card>
+              <CardContent className="flex items-center justify-between pt-6">
+                <div>
+                  <p className="text-sm text-neutral-700">{k.label}</p>
+                  <p className="mt-1 font-mono text-2xl font-semibold text-neutral-900">{k.value}</p>
+                </div>
+                <k.icon className="h-8 w-8 text-primary-700" />
+              </CardContent>
+            </Card>
+          </Link>
         ))}
       </div>
 

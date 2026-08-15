@@ -1,7 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Sparkles, ShieldCheck, FileText, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BrandLockup, BrandFooterNote } from "@/components/layout/brand";
 
 const FEATURES = [
   {
@@ -30,10 +30,7 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-white">
       <header className="flex items-center justify-between border-b border-neutral-200 px-6 py-4 md:px-12">
-        <div className="flex items-center gap-2">
-          <Image src="/logo-taxus.png" alt="Taxus" width={36} height={36} />
-          <span className="font-heading text-lg font-bold text-primary-900">Taxus</span>
-        </div>
+        <BrandLockup size="md" />
         <nav className="flex items-center gap-3">
           <Link href="/login" className="text-sm font-medium text-neutral-700 hover:text-primary-900">
             Log in
@@ -45,6 +42,7 @@ export default function LandingPage() {
       </header>
 
       <section className="mx-auto max-w-4xl px-6 py-24 text-center">
+        <BrandLockup size="lg" orientation="vertical" className="mb-8" />
         <span className="mb-4 inline-block rounded-full bg-primary-100 px-3 py-1 text-xs font-medium text-primary-900">
           AI-Powered Tax Practice Management
         </span>
@@ -82,10 +80,7 @@ export default function LandingPage() {
       <footer className="border-t border-neutral-200 px-6 py-8 text-center">
         <div className="mx-auto flex max-w-5xl flex-col items-center gap-3 text-sm text-neutral-700 sm:flex-row sm:justify-between">
           <span>&copy; {new Date().getFullYear()} Taxus. All rights reserved.</span>
-          <span className="flex items-center gap-2">
-            A product by
-            <Image src="/logo-halool.png" alt="HALOOL (Private) Limited" width={80} height={20} />
-          </span>
+          <BrandFooterNote />
         </div>
       </footer>
     </div>
